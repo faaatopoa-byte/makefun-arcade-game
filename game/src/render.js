@@ -17,7 +17,7 @@ function makeStarLayer(count, seedSalt) {
     return s / 0x7fffffff;
   };
   for (let i = 0; i < count; i += 1) {
-    stars.push({ x: rnd() * FIELD.width, y: rnd() * FIELD.height, r: 0.7 + rnd() * 1.7, tw: rnd() * Math.PI * 2 });
+    stars.push({ x: rnd() * FIELD.width, y: rnd() * FIELD.height, r: 0.8 + rnd() * 1.9, tw: rnd() * Math.PI * 2 });
   }
   return stars;
 }
@@ -25,9 +25,9 @@ function makeStarLayer(count, seedSalt) {
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   const layers = [
-    { stars: makeStarLayer(70, 12345), speed: 14, alpha: 0.5 },
-    { stars: makeStarLayer(50, 67890), speed: 34, alpha: 0.75 },
-    { stars: makeStarLayer(28, 24680), speed: 68, alpha: 1 },
+    { stars: makeStarLayer(88, 12345), speed: 14, alpha: 0.5 },
+    { stars: makeStarLayer(62, 67890), speed: 34, alpha: 0.75 },
+    { stars: makeStarLayer(36, 24680), speed: 68, alpha: 1 },
   ];
 
   function resize() {
@@ -56,6 +56,11 @@ export function createRenderer(canvas) {
     nebB.addColorStop(1, 'rgba(16,90,120,0)');
     ctx.fillStyle = nebB;
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+    const nebC = ctx.createRadialGradient(150, 470, 10, 150, 470, 300);
+    nebC.addColorStop(0, 'rgba(30,110,140,0.22)');
+    nebC.addColorStop(1, 'rgba(30,110,140,0)');
+    ctx.fillStyle = nebC;
+    ctx.fillRect(0, 0, FIELD.width, FIELD.height);
 
     for (const layer of layers) {
       ctx.fillStyle = PALETTE.star;
@@ -77,6 +82,7 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.translate(player.x, player.y);
     ctx.rotate(player.tilt);
+    ctx.scale(1.22, 1.22);
     const flame = 12 + Math.sin(time * 34) * 4;
     ctx.fillStyle = PALETTE.playerFlame;
     ctx.beginPath();
@@ -93,7 +99,7 @@ export function createRenderer(canvas) {
     ctx.closePath();
     ctx.fill();
     ctx.shadowColor = PALETTE.playerBody;
-    ctx.shadowBlur = 14;
+    ctx.shadowBlur = 20;
     ctx.fillStyle = PALETTE.playerBody;
     ctx.beginPath();
     ctx.moveTo(0, -24);
@@ -110,6 +116,9 @@ export function createRenderer(canvas) {
     ctx.closePath();
     ctx.fill();
     ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#dff9ff';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
     ctx.fillStyle = PALETTE.playerTrim;
     ctx.beginPath();
     ctx.moveTo(0, -24);
@@ -130,12 +139,12 @@ export function createRenderer(canvas) {
     if (player.shield) {
       ctx.save();
       ctx.strokeStyle = PALETTE.powerShield;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 3;
       ctx.globalAlpha = 0.65 + 0.3 * Math.sin(time * 5);
       ctx.shadowColor = PALETTE.powerShield;
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = 14;
       ctx.beginPath();
-      ctx.arc(player.x, player.y, 30, 0, Math.PI * 2);
+      ctx.arc(player.x, player.y, 34, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
       ctx.globalAlpha = 1;
@@ -147,19 +156,20 @@ export function createRenderer(canvas) {
   }
 
   function drawMeteor(e) {
+    const r = e.radius * 1.16;
     ctx.save();
     ctx.translate(e.x, e.y);
     ctx.rotate(e.age * e.spin);
     ctx.shadowColor = PALETTE.meteorHot;
-    ctx.shadowBlur = 10;
+    ctx.shadowBlur = 16;
     ctx.fillStyle = e.flash > 0 ? '#ffd9a8' : PALETTE.meteorRock;
     ctx.beginPath();
     const points = 9;
     for (let i = 0; i < points; i += 1) {
       const angle = (i / points) * Math.PI * 2;
       const wobble = 0.78 + 0.3 * Math.abs(Math.sin(e.seed + i * 2.7));
-      const px = Math.cos(angle) * e.radius * wobble;
-      const py = Math.sin(angle) * e.radius * wobble;
+      const px = Math.cos(angle) * r * wobble;
+      const py = Math.sin(angle) * r * wobble;
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
@@ -167,12 +177,16 @@ export function createRenderer(canvas) {
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = PALETTE.meteorHot;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 3;
     ctx.stroke();
-    ctx.fillStyle = 'rgba(60,30,10,0.55)';
+    ctx.fillStyle = 'rgba(255,196,96,0.38)';
     ctx.beginPath();
-    ctx.arc(-e.radius * 0.3, -e.radius * 0.15, e.radius * 0.22, 0, Math.PI * 2);
-    ctx.arc(e.radius * 0.28, e.radius * 0.3, e.radius * 0.16, 0, Math.PI * 2);
+    ctx.arc(-r * 0.18, -r * 0.2, r * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(60,30,10,0.65)';
+    ctx.beginPath();
+    ctx.arc(-r * 0.3, -r * 0.15, r * 0.22, 0, Math.PI * 2);
+    ctx.arc(r * 0.28, r * 0.3, r * 0.16, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -180,8 +194,9 @@ export function createRenderer(canvas) {
   function drawDrone(e, time) {
     ctx.save();
     ctx.translate(e.x, e.y);
+    ctx.scale(1.24, 1.24);
     ctx.shadowColor = PALETTE.droneBody;
-    ctx.shadowBlur = 12;
+    ctx.shadowBlur = 18;
     ctx.fillStyle = e.flash > 0 ? '#ffd7f6' : PALETTE.droneBody;
     ctx.beginPath();
     ctx.moveTo(0, 16);
@@ -192,6 +207,9 @@ export function createRenderer(canvas) {
     ctx.closePath();
     ctx.fill();
     ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#ffd7f6';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
     ctx.fillStyle = '#5c0f4d';
     ctx.beginPath();
     ctx.moveTo(-16, 2);
@@ -205,11 +223,11 @@ export function createRenderer(canvas) {
     ctx.fill();
     ctx.fillStyle = PALETTE.droneCore;
     ctx.beginPath();
-    ctx.arc(0, 1, 5.5, 0, Math.PI * 2);
+    ctx.arc(0, 1, 6.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ff2e7a';
     ctx.beginPath();
-    ctx.arc(0, 1, 2.6, 0, Math.PI * 2);
+    ctx.arc(0, 1, 3.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -220,8 +238,9 @@ export function createRenderer(canvas) {
     const diving = e.age >= 1.15;
     const angle = diving ? Math.atan2(e.vy, e.vx) + Math.PI / 2 : 0;
     ctx.rotate(angle);
+    ctx.scale(1.24, 1.24);
     ctx.shadowColor = PALETTE.darterBody;
-    ctx.shadowBlur = 12;
+    ctx.shadowBlur = 18;
     ctx.fillStyle = e.flash > 0 ? '#fff6bf' : PALETTE.darterBody;
     ctx.beginPath();
     ctx.moveTo(0, 18);
@@ -234,6 +253,9 @@ export function createRenderer(canvas) {
     ctx.closePath();
     ctx.fill();
     ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#fff6bf';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
     ctx.fillStyle = '#7a5c00';
     ctx.beginPath();
     ctx.arc(0, 2, 4, 0, Math.PI * 2);
@@ -252,7 +274,7 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.translate(e.x, e.y);
     ctx.shadowColor = PALETTE.bossBody;
-    ctx.shadowBlur = 24;
+    ctx.shadowBlur = 30;
     ctx.fillStyle = e.flash > 0 ? '#c9a6ff' : PALETTE.bossBody;
     ctx.beginPath();
     ctx.moveTo(0, 52);
@@ -306,17 +328,17 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.shadowColor = color;
-    ctx.shadowBlur = 14;
+    ctx.shadowBlur = 16;
     ctx.fillStyle = '#0a1430';
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(-14, -14, 28, 28, 7);
+    ctx.roundRect(-16, -16, 32, 32, 8);
     ctx.fill();
     ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.fillStyle = color;
-    ctx.font = 'bold 17px "Trebuchet MS", sans-serif';
+    ctx.font = 'bold 19px "Trebuchet MS", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(letters[p.kind], 0, 1);
@@ -334,27 +356,27 @@ export function createRenderer(canvas) {
     }
     ctx.save();
     ctx.shadowColor = PALETTE.playerBullet;
-    ctx.shadowBlur = 9;
+    ctx.shadowBlur = 13;
     ctx.fillStyle = PALETTE.playerBullet;
     for (const b of state.bullets) {
       if (!b.active) continue;
       ctx.beginPath();
-      ctx.ellipse(b.x, b.y, 3.2, 9, Math.atan2(b.vy, b.vx) + Math.PI / 2, 0, Math.PI * 2);
+      ctx.ellipse(b.x, b.y, 4, 11.5, Math.atan2(b.vy, b.vx) + Math.PI / 2, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
     ctx.save();
     ctx.shadowColor = PALETTE.enemyBullet;
-    ctx.shadowBlur = 10;
+    ctx.shadowBlur = 14;
     for (const b of state.enemyBullets) {
       if (!b.active) continue;
       ctx.fillStyle = PALETTE.enemyBullet;
       ctx.beginPath();
-      ctx.arc(b.x, b.y, 6, 0, Math.PI * 2);
+      ctx.arc(b.x, b.y, 7.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(b.x, b.y, 2.4, 0, Math.PI * 2);
+      ctx.arc(b.x, b.y, 3, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -363,7 +385,7 @@ export function createRenderer(canvas) {
       const r = (threat.radius ?? 6) + 9 + Math.sin(time * 8) * 2;
       ctx.save();
       ctx.strokeStyle = PALETTE.threatRing;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.setLineDash([6, 5]);
       ctx.beginPath();
       ctx.arc(threat.x, threat.y, r, 0, Math.PI * 2);
@@ -383,7 +405,7 @@ export function createRenderer(canvas) {
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, p.size * 1.25, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;

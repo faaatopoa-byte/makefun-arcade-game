@@ -35,7 +35,7 @@ export function drawHud(ctx, state, best, muted) {
 
   ctx.textBaseline = 'middle';
   ctx.fillStyle = PALETTE.muted;
-  ctx.font = `bold 13px ${FONT}`;
+  ctx.font = `bold 14px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.fillText('SCORE', FIELD.width / 2, 15);
   ctx.fillStyle = PALETTE.scoreGold;
@@ -44,13 +44,13 @@ export function drawHud(ctx, state, best, muted) {
 
   ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.muted;
-  ctx.font = `bold 13px ${FONT}`;
+  ctx.font = `bold 14px ${FONT}`;
   ctx.fillText('ROUND', 18, 15);
   ctx.fillStyle = PALETTE.text;
   ctx.font = `bold 30px ${FONT_DISPLAY}`;
   ctx.fillText(String(state.round), 18, 44);
   ctx.fillStyle = PALETTE.muted;
-  ctx.font = `bold 13px ${FONT}`;
+  ctx.font = `bold 14px ${FONT}`;
   ctx.fillText('LIVES', 96, 15);
   const shownLives = Math.max(0, Math.min(state.lives, 6));
   for (let i = 0; i < shownLives; i += 1) drawStar(ctx, 108 + i * 26, 44, 11, PALETTE.scoreGold);
@@ -62,7 +62,7 @@ export function drawHud(ctx, state, best, muted) {
 
   ctx.textAlign = 'right';
   ctx.fillStyle = PALETTE.muted;
-  ctx.font = `bold 13px ${FONT}`;
+  ctx.font = `bold 14px ${FONT}`;
   ctx.fillText('HI-SCORE', FIELD.width - 18, 15);
   ctx.fillStyle = PALETTE.text;
   ctx.font = `bold 26px ${FONT_DISPLAY}`;
@@ -75,7 +75,7 @@ export function drawHud(ctx, state, best, muted) {
     ctx.fill();
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ff9a3d';
-    ctx.font = `bold 20px ${FONT_DISPLAY}`;
+    ctx.font = `bold 21px ${FONT_DISPLAY}`;
     ctx.fillText(`COMBO x${state.combo}`, FIELD.width / 2, FIELD.hudHeight + 20);
     const w = 130 * Math.max(0, state.comboTimer / COMBO.windowSeconds);
     ctx.fillStyle = 'rgba(255,154,61,0.35)';
@@ -86,7 +86,7 @@ export function drawHud(ctx, state, best, muted) {
 
   ctx.textAlign = 'right';
   ctx.fillStyle = PALETTE.muted;
-  ctx.font = `bold 12px ${FONT}`;
+  ctx.font = `bold 13px ${FONT}`;
   ctx.fillText('BOMBS [X]', FIELD.width - 18, 68);
   for (let i = 0; i < state.player.bombs; i += 1) {
     ctx.fillStyle = PALETTE.powerBomb;
@@ -99,16 +99,39 @@ export function drawHud(ctx, state, best, muted) {
     ctx.fill();
   }
 
-  ctx.textAlign = 'left';
-  ctx.fillStyle = PALETTE.muted;
-  ctx.font = `bold 13px ${FONT}`;
   const flags = [];
-  if (state.player.weaponLevel >= 3) flags.push('TRIPLE SHOT');
-  else if (state.player.weaponLevel === 2) flags.push('TWIN SHOT');
-  if (state.player.shield) flags.push('SHIELD');
-  if (state.autofire) flags.push('AUTO-FIRE ON');
-  if (muted) flags.push('MUTED');
-  if (flags.length > 0) ctx.fillText(flags.join('  ·  '), 18, FIELD.height - 18);
+  if (state.player.weaponLevel >= 3) flags.push({ text: 'TRIPLE SHOT', color: PALETTE.powerTwin });
+  else if (state.player.weaponLevel === 2) flags.push({ text: 'TWIN SHOT', color: PALETTE.powerTwin });
+  if (state.player.shield) flags.push({ text: 'SHIELD', color: PALETTE.powerShield });
+  if (state.autofire) flags.push({ text: 'AUTO-FIRE ON', color: PALETTE.scoreGold });
+  if (muted) flags.push({ text: 'MUTED', color: PALETTE.muted });
+  if (flags.length > 0) {
+    ctx.font = `bold 16px ${FONT}`;
+    const sep = '  ·  ';
+    let textW = 0;
+    flags.forEach((flag, i) => {
+      textW += ctx.measureText(flag.text).width + (i > 0 ? ctx.measureText(sep).width : 0);
+    });
+    ctx.fillStyle = 'rgba(6,10,28,0.80)';
+    ctx.strokeStyle = PALETTE.hudLine;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(10, FIELD.height - 38, textW + 20, 30, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'left';
+    let fx = 20;
+    flags.forEach((flag, i) => {
+      if (i > 0) {
+        ctx.fillStyle = PALETTE.muted;
+        ctx.fillText(sep, fx, FIELD.height - 23);
+        fx += ctx.measureText(sep).width;
+      }
+      ctx.fillStyle = flag.color;
+      ctx.fillText(flag.text, fx, FIELD.height - 23);
+      fx += ctx.measureText(flag.text).width;
+    });
+  }
 
   if (state.bossActive && state.bossRef !== null) {
     const boss = state.bossRef;
@@ -122,7 +145,7 @@ export function drawHud(ctx, state, best, muted) {
     ctx.fill();
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ff8fa8';
-    ctx.font = `bold 15px ${FONT_DISPLAY}`;
+    ctx.font = `bold 16px ${FONT_DISPLAY}`;
     ctx.fillText('BOSS CORE', FIELD.width / 2, y - 12);
     ctx.fillStyle = 'rgba(20,8,40,0.85)';
     ctx.fillRect(x - 2, y - 2, barW + 4, 16);
@@ -134,16 +157,6 @@ export function drawHud(ctx, state, best, muted) {
     ctx.lineWidth = 1.5;
     ctx.strokeRect(x, y, barW, 12);
   }
-
-  for (const f of state.floaters) {
-    if (!f.active) continue;
-    ctx.globalAlpha = Math.min(1, f.life / 0.5);
-    ctx.textAlign = 'center';
-    ctx.font = `bold ${f.size}px ${FONT_DISPLAY}`;
-    ctx.fillStyle = f.color;
-    ctx.fillText(f.text, f.x, f.y);
-  }
-  ctx.globalAlpha = 1;
 
   if (state.bannerTimer > 0 && state.roundState === 'banner') {
     const alpha = Math.min(1, state.bannerTimer / 0.4, (1.7 - state.bannerTimer) / 0.25 + 0.2);
@@ -171,6 +184,22 @@ export function drawHud(ctx, state, best, muted) {
     ctx.font = `bold 16px ${FONT}`;
     ctx.fillText(state.lives === 1 ? 'Last ship. Make it count.' : `${state.lives} ships left`, FIELD.width / 2, FIELD.height / 2 + 26);
   }
+
+  // Floating score text goes last, over every panel, with a dark outline so it stays
+  // readable over sprites and panels alike. The world also keeps it out of the panel bands.
+  for (const f of state.floaters) {
+    if (!f.active) continue;
+    ctx.globalAlpha = Math.min(1, f.life / 0.45);
+    ctx.textAlign = 'center';
+    ctx.font = `bold ${f.size}px ${FONT_DISPLAY}`;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(4,6,20,0.92)';
+    ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
 }
 
 function panel(ctx, w, h) {

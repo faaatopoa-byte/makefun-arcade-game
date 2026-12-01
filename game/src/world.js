@@ -112,12 +112,27 @@ export function createWorld(random) {
     return null;
   }
 
+  // Floating score text must never slide under the HUD panels (the combo meter hangs below
+  // the top bar, the boss bar below that), so its centre is kept at least this far down and
+  // this far in from the sides. The HUD also draws it last, with a dark outline.
+  function floaterFloorY() {
+    return state.bossActive ? FIELD.hudHeight + 80 : FIELD.hudHeight + 68;
+  }
+
   function addFloater(x, y, text, color, size = 18) {
     const f = freeSlot(floaters);
     if (f === null) return;
     f.active = true;
-    f.x = x;
-    f.y = y;
+    f.x = Math.max(88, Math.min(FIELD.width - 88, x));
+    f.y = Math.max(floaterFloorY(), y);
+    // Two kills in the same spot must not print their score text on top of each other:
+    // stack the new one above any floater it would overlap.
+    for (const other of floaters) {
+      if (!other.active || other === f) continue;
+      if (Math.abs(other.x - f.x) < 70 && Math.abs(other.y - f.y) < 30) {
+        f.y = Math.max(floaterFloorY(), other.y - 34);
+      }
+    }
     f.life = 0.95;
     f.text = text;
     f.color = color;
@@ -542,6 +557,7 @@ export function createWorld(random) {
       if (!f.active) continue;
       f.life -= dt;
       f.y -= 42 * dt;
+      if (f.y < floaterFloorY()) f.y = floaterFloorY();
       if (f.life <= 0) f.active = false;
     }
 
@@ -571,7 +587,7 @@ export function createWorld(random) {
           state.spawnTimer = 2.6;
         }
         if (!state.bossActive && activeEnemyCount() === 0) {
-          addScore(ROUND.clearBonus * state.round, FIELD.width / 2, FIELD.height / 2, `ROUND CLEAR +${ROUND.clearBonus * state.round * state.combo}`);
+          addScore(ROUND.clearBonus * state.round, FIELD.width / 2, FIELD.height / 2 + 88, `ROUND CLEAR +${ROUND.clearBonus * state.round * state.combo}`);
           beginRound(state.round + 1);
           events |= EVENT_ROUND_CLEAR;
         }
@@ -583,7 +599,7 @@ export function createWorld(random) {
             state.spawnTimer = spawnInterval() * randomRange(random, 0.7, 1.25);
           }
         } else if (activeEnemyCount() === 0) {
-          addScore(ROUND.clearBonus * state.round, FIELD.width / 2, FIELD.height / 2, `ROUND CLEAR +${ROUND.clearBonus * state.round * state.combo}`);
+          addScore(ROUND.clearBonus * state.round, FIELD.width / 2, FIELD.height / 2 + 88, `ROUND CLEAR +${ROUND.clearBonus * state.round * state.combo}`);
           beginRound(state.round + 1);
           events |= EVENT_ROUND_CLEAR;
         }

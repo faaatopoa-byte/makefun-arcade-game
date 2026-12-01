@@ -53,44 +53,167 @@ function runSeconds(world, seconds) {
   }
 }
 
+function runWith(world, seconds, control) {
+  const steps = Math.floor(seconds / STEP);
+  for (let i = 0; i < steps; i += 1) {
+    if (world.step(STEP, control(world.state), false) & EVENT_OVER) break;
+  }
+}
+
+// The cover pilot: weave around the centre-bottom so the ship stays mid-frame with its
+// streams up the middle, sidestepping incoming fire and anything about to ram it.
+function coverControl(state) {
+  const player = state.player;
+  const targetX = FIELD.width / 2 + Math.sin(state.elapsed * 1.6) * 64;
+  const targetY = FIELD.height - 108;
+  let moveX = player.x < targetX - 6 ? 1 : player.x > targetX + 6 ? -1 : 0;
+  let moveY = player.y < targetY - 6 ? 1 : player.y > targetY + 6 ? -1 : 0;
+  for (const b of state.enemyBullets) {
+    if (!b.active) continue;
+    const dx = player.x - b.x;
+    const dy = player.y - b.y;
+    if (Math.hypot(dx, dy) < 80 && b.vy > 0) {
+      moveX = dx >= 0 ? 1 : -1;
+      moveY = 1;
+      break;
+    }
+  }
+  for (const e of state.enemies) {
+    if (!e.active || e.kind === KIND_BOSS) continue;
+    const dx = player.x - e.x;
+    const dy = player.y - e.y;
+    if (Math.hypot(dx, dy) < 85) {
+      moveX = dx >= 0 ? 1 : -1;
+      moveY = 1;
+      break;
+    }
+  }
+  return { moveX, moveY, pointerX: player.x, pointerY: player.y, usePointer: false, firing: true, bomb: false };
+}
+
+// The power pilot: hold a centre-bottom post and keep firing, so the powered streams
+// read from mid-frame instead of trailing a chase into a corner.
+function holdControl(state) {
+  const player = state.player;
+  const targetX = FIELD.width / 2 - 10;
+  const targetY = FIELD.height - 108;
+  let moveX = player.x < targetX - 6 ? 1 : player.x > targetX + 6 ? -1 : 0;
+  let moveY = player.y < targetY - 6 ? 1 : player.y > targetY + 6 ? -1 : 0;
+  for (const b of state.enemyBullets) {
+    if (!b.active) continue;
+    const dx = player.x - b.x;
+    const dy = player.y - b.y;
+    if (Math.hypot(dx, dy) < 75 && b.vy > 0) {
+      moveX = dx >= 0 ? 1 : -1;
+      moveY = 1;
+      break;
+    }
+  }
+  return { moveX, moveY, pointerX: player.x, pointerY: player.y, usePointer: false, firing: true, bomb: false };
+}
+
+// Clear the field so a composed formation starts clean; the round spawner keeps adding
+// from the top during the run, so the frame still plays like a real mid-round moment.
+function clearField(world) {
+  const state = world.state;
+  for (const e of state.enemies) e.active = false;
+  for (const b of state.bullets) b.active = false;
+  for (const b of state.enemyBullets) b.active = false;
+  for (const f of state.floaters) f.active = false;
+  state.shake = 0;
+  state.bombFlash = 0;
+}
+
+function placeCapsule(world, kind, x, y) {
+  const capsule = world.state.powerups.find((p) => !p.active);
+  if (capsule) {
+    capsule.active = true;
+    capsule.kind = kind;
+    capsule.x = x;
+    capsule.y = y;
+    capsule.age = 0;
+  }
+}
+
 function stageCover(world) {
   world.beginRound(2);
   runSeconds(world, 9);
+  world.beginRound(4);
+  runSeconds(world, 2.2);
   const player = world.state.player;
-  player.x = FIELD.width / 2 - 40;
-  player.y = FIELD.height - 110;
-  world.spawnEnemy(KIND_METEOR, 150, 150);
-  world.spawnEnemy(KIND_DRONE, 330, 120);
-  world.spawnEnemy(KIND_METEOR, 520, 190);
-  world.spawnEnemy(KIND_DRONE, 690, 130);
-  world.spawnEnemy(KIND_METEOR, 830, 210);
-  world.spawnEnemy(KIND_DARTER, 440, 110);
-  world.spawnEnemy(KIND_METEOR, 610, 90);
-  runSeconds(world, 1.1);
+  if (!player.alive) {
+    player.alive = true;
+    player.invulnerable = 0;
+  }
+  clearField(world);
+  player.x = FIELD.width / 2;
+  player.y = FIELD.height - 108;
+  world.givePower(POWER_TWIN);
+  // A full-width formation: meteors low and high, three shooting drones, two darters
+  // that dive mid-run, and a twin-shot capsule drifting down the left side.
+  world.spawnEnemy(KIND_METEOR, 95, 155);
+  world.spawnEnemy(KIND_METEOR, 215, 250);
+  const droneA = world.spawnEnemy(KIND_DRONE, 305, 170);
+  if (droneA) droneA.shootTimer = 0.3;
+  world.spawnEnemy(KIND_DARTER, 425, 145);
+  world.spawnEnemy(KIND_METEOR, 385, 120);
+  const droneB = world.spawnEnemy(KIND_DRONE, 615, 155);
+  if (droneB) droneB.shootTimer = 1.5;
+  world.spawnEnemy(KIND_DARTER, 655, 130);
+  world.spawnEnemy(KIND_METEOR, 745, 270);
+  const droneC = world.spawnEnemy(KIND_DRONE, 805, 185);
+  if (droneC) droneC.shootTimer = 0.9;
+  world.spawnEnemy(KIND_METEOR, 875, 150);
+  placeCapsule(world, POWER_TWIN, 335, 415);
+  runWith(world, 1.2, coverControl);
+  // Two more meteors shoulder in at the top corners, and one last meteor drops straight
+  // into the streams so a fresh burst and its score text are mid-flight at the frame.
+  world.spawnEnemy(KIND_METEOR, 140, 130);
+  world.spawnEnemy(KIND_METEOR, 830, 120);
+  const last = world.spawnEnemy(KIND_METEOR, player.x, player.y - 215);
+  if (last) {
+    last.hp = 1;
+    last.radius = 16;
+    last.vx = 0;
+    last.vy = 150;
+  }
+  runWith(world, 0.5, coverControl);
   return { screen: SCREEN_PLAY, best: Math.max(world.state.score, 4200) };
 }
 
 function stagePower(world) {
   world.beginRound(2);
-  runSeconds(world, 5);
+  runSeconds(world, 9);
+  const player = world.state.player;
+  if (!player.alive) {
+    player.alive = true;
+    player.invulnerable = 0;
+  }
+  clearField(world);
+  player.x = FIELD.width / 2 - 10;
+  player.y = FIELD.height - 108;
   world.givePower(POWER_TWIN);
   world.givePower(POWER_TWIN);
   world.givePower(POWER_SHIELD);
-  const capsule = world.state.powerups.find((p) => !p.active);
-  if (capsule) {
-    capsule.active = true;
-    capsule.kind = POWER_BOMB;
-    capsule.x = world.state.player.x + 130;
-    capsule.y = world.state.player.y - 190;
-    capsule.age = 0;
+  placeCapsule(world, POWER_BOMB, player.x + 130, player.y - 190);
+  placeCapsule(world, POWER_TWIN, 185, 350);
+  const droneA = world.spawnEnemy(KIND_DRONE, 320, 175);
+  if (droneA) droneA.shootTimer = 0.4;
+  world.spawnEnemy(KIND_METEOR, 480, 120);
+  world.spawnEnemy(KIND_DARTER, 560, 140);
+  world.spawnEnemy(KIND_METEOR, 665, 150);
+  const droneB = world.spawnEnemy(KIND_DRONE, 805, 215);
+  if (droneB) droneB.shootTimer = 1.0;
+  world.spawnEnemy(KIND_METEOR, 140, 235);
+  runWith(world, 0.85, holdControl);
+  const last = world.spawnEnemy(KIND_METEOR, player.x, player.y - 215);
+  if (last) {
+    last.hp = 1;
+    last.radius = 16;
+    last.vx = 0;
+    last.vy = 150;
   }
-  world.state.player.x = FIELD.width / 2 - 60;
-  world.state.player.y = FIELD.height - 110;
-  world.spawnEnemy(KIND_DRONE, world.state.player.x - 150, 170);
-  world.spawnEnemy(KIND_METEOR, world.state.player.x + 190, 130);
-  world.spawnEnemy(KIND_METEOR, world.state.player.x - 40, 110);
-  world.spawnEnemy(KIND_DRONE, world.state.player.x + 300, 200);
-  runSeconds(world, 1.4);
+  runWith(world, 0.4, holdControl);
   return { screen: SCREEN_PLAY, best: Math.max(world.state.score, 6800) };
 }
 
